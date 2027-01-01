@@ -38,8 +38,26 @@ This project demonstrates backend development using FastAPI and MySQL. It provid
 
 | Method | Endpoint | Description |
 |---|---|---|
+| POST | `/employees` | Create an employee (returns `201 Created`) |
 | GET | `/employees` | Retrieve all employees |
-| POST | `/employees` | Create a new employee |
+| GET | `/employees/{employee_id}` | Retrieve one employee by ID |
+| PUT | `/employees/{employee_id}` | Replace all fields for one employee |
+| DELETE | `/employees/{employee_id}` | Delete one employee |
+
+The create and update endpoints expect a JSON body with all employee fields:
+
+```json
+{
+  "name": "Asha Kumar",
+  "age": 28,
+  "salary": 65000,
+  "city": "Pune"
+}
+```
+
+For an ID that does not exist, the single employee, update, and delete
+endpoints return `404 Not Found`. Since `PUT` replaces the employee resource,
+all four fields are required; partial updates can be added later with `PATCH`.
 
 ## Installation and Setup
 
@@ -99,6 +117,11 @@ After starting the application, open:
 
 - Swagger UI: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
+
+Use Swagger UI to exercise CRUD in this order: create an employee, copy the
+returned ID, retrieve that employee, update it with a complete JSON body,
+retrieve it again, and delete it. Try retrieving or deleting that ID after
+deletion to confirm the API returns `404 Not Found`.
 
 ## Developer
 
