@@ -48,6 +48,9 @@ class EmployeeEnvelope(BaseModel):
 
 class EmployeeListResponse(BaseModel):
     employees: list[EmployeeResponse]
+    total: int
+    skip: int
+    limit: int
 
 
 class EmployeeMessageResponse(EmployeeEnvelope):

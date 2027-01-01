@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -118,9 +118,35 @@ def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
 
 
 @app.get("/employees", response_model=EmployeeListResponse)
-def get_employees(db: Session = Depends(get_db)):
-    employees = db.query(Employee).all()
-    return {"employees": employees}
+def get_employees(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, ge=1, le=100),
+    name: str | None = Query(default=None, min_length=1, max_length=100),
+    city: str | None = Query(default=None, min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+):
+    employee_query = db.query(Employee)
+
+    # Name is a case-insensitive partial search; city is an exact filter.
+    name_filter = name.strip() if name is not None else None
+    city_filter = city.strip() if city is not None else None
+    if name_filter:
+        employee_query = employee_query.filter(
+            Employee.name.ilike(f"%{name_filter}%")
+        )
+    if city_filter:
+        employee_query = employee_query.filter(Employee.city.ilike(city_filter))
+
+    total = employee_query.count()
+    employees = (
+        employee_query.order_by(Employee.id).offset(skip).limit(limit).all()
+    )
+    return {
+        "employees": employees,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+    }
 
 
 @app.get("/employees/{employee_id}", response_model=EmployeeEnvelope)

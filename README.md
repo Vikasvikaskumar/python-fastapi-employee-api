@@ -40,7 +40,7 @@ This project demonstrates backend development using FastAPI and MySQL. It provid
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/employees` | Create an employee (returns `201 Created`) |
-| GET | `/employees` | Retrieve all employees |
+| GET | `/employees` | Retrieve, search, and filter employees with pagination |
 | GET | `/employees/{employee_id}` | Retrieve one employee by ID |
 | PUT | `/employees/{employee_id}` | Replace all fields for one employee |
 | DELETE | `/employees/{employee_id}` | Delete one employee |
@@ -65,6 +65,14 @@ Names and cities are trimmed and must contain 2–100 characters, age must be
 and unique. Invalid request bodies return `422 Unprocessable Entity` with a
 `message` and an `errors` array identifying each field. A duplicate email
 returns `409 Conflict`.
+
+The employee list accepts `skip` and `limit` for pagination (`skip` defaults
+to `0`; `limit` defaults to `10` and cannot exceed `100`). Use `name` for a
+case-insensitive partial match and `city` for an exact match. Filters can be
+combined, for example `/employees?name=asha&city=Pune&skip=0&limit=10`. The
+response includes the matching `employees`, filtered `total`, `skip`, and
+`limit` values. Department and employment-status filters can be added after
+those fields exist in the employee model.
 
 ## Installation and Setup
 
@@ -139,7 +147,8 @@ returned ID, retrieve that employee, update it with a complete JSON body,
 retrieve it again, and delete it. Try retrieving or deleting that ID after
 deletion to confirm the API returns `404 Not Found`. Try an invalid email,
 an age below 18, a negative salary, and a duplicate email to inspect the
-validation and conflict responses.
+validation and conflict responses. Try `/employees?name=asha&city=Pune&skip=0&limit=10`
+to check search, filtering, and pagination.
 
 ## Developer
 
