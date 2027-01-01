@@ -73,6 +73,11 @@ city. Use `name` for a name-only partial match and `city` for an exact city
 filter. Filters can be combined, for example
 `/employees?search=user%40&city=Pune&skip=0&limit=10`. The response includes
 the matching `employees`, filtered `total`, `skip`, and `limit` values.
+Sort with `sort_by=id|name|age|salary` and `sort_order=asc|desc`; defaults
+are `id` and `asc`. For example,
+`/employees?search=user%40&sort_by=salary&sort_order=desc&skip=0&limit=10`.
+Sorting is applied after filters and before pagination. Unsupported sort
+fields or directions return `422 Unprocessable Entity`.
 Department and employment-status filters can be added after those fields
 exist in the employee model.
 

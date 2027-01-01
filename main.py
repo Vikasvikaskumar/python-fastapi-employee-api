@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -125,6 +127,8 @@ def get_employees(
     search: str | None = Query(default=None, min_length=1, max_length=254),
     name: str | None = Query(default=None, min_length=1, max_length=100),
     city: str | None = Query(default=None, min_length=1, max_length=100),
+    sort_by: Literal["id", "name", "age", "salary"] = Query(default="id"),
+    sort_order: Literal["asc", "desc"] = Query(default="asc"),
     db: Session = Depends(get_db),
 ):
     employee_query = db.query(Employee)
@@ -152,8 +156,23 @@ def get_employees(
         employee_query = employee_query.filter(Employee.city.ilike(city_filter))
 
     total = employee_query.count()
+    sort_columns = {
+        "id": Employee.id,
+        "name": Employee.name,
+        "age": Employee.age,
+        "salary": Employee.salary,
+    }
+    sort_column = sort_columns[sort_by]
+    sort_expression = (
+        sort_column.desc() if sort_order == "desc" else sort_column.asc()
+    )
+    order_by = [sort_expression]
+    if sort_by != "id":
+        # Keep page boundaries stable when multiple rows share a sort value.
+        order_by.append(Employee.id.asc())
+
     employees = (
-        employee_query.order_by(Employee.id).offset(skip).limit(limit).all()
+        employee_query.order_by(*order_by).offset(skip).limit(limit).all()
     )
     return {
         "employees": employees,
