@@ -3,5 +3,4 @@
 ALTER TABLE employees
     ADD COLUMN email VARCHAR(254) NULL;
 
-CREATE UNIQUE INDEX uq_employees_email
-    ON employees (email);
+CREATE UNIQUE INDEX uq_employees_email  ON employees (email);
