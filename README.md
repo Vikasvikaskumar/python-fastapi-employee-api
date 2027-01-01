@@ -34,6 +34,7 @@ This project demonstrates backend development using FastAPI and MySQL. It provid
 - Salary
 - Email
 - City
+- Department ID (optional)
 
 ## API Endpoints
 
@@ -45,6 +46,42 @@ This project demonstrates backend development using FastAPI and MySQL. It provid
 | PUT | `/employees/{employee_id}` | Replace all fields for one employee |
 | DELETE | `/employees/{employee_id}` | Delete one employee |
 
+## Department API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/departments` | Create a department (returns `201 Created`) |
+| GET | `/departments` | Search, sort, and paginate departments |
+| GET | `/departments/{department_id}` | Retrieve one department by ID |
+| GET | `/departments/{department_id}/employees` | Retrieve employees in a department |
+| PUT | `/departments/{department_id}` | Replace a department's fields |
+| DELETE | `/departments/{department_id}` | Delete a department |
+
+Department create and update requests accept `name` and an optional
+`description`. Department names must be unique. Deleting a department sets
+the `department_id` of its employees to `NULL` through the database foreign
+key.
+
+Employees may be created or updated with an optional `department_id`. It must
+refer to an existing department; otherwise the API returns `404 Not Found`.
+Employee responses include `department_id` and a nested department summary,
+or `null` when the employee is unassigned. Use
+`GET /departments/{department_id}/employees?skip=0&limit=10` to list a
+department's employees with pagination metadata.
+
+The department list accepts `search`, `skip`, and `limit`. Search matches a
+department name or description case-insensitively. It also accepts
+`sort_by=id|name|created_at` and `sort_order=asc|desc`. The response includes
+the filtered `total`, `current_page`, `total_pages`, `skip`, and `limit`
+values. Example: `/departments?search=engineering&sort_by=name&sort_order=asc&skip=0&limit=10`.
+
+```json
+{
+  "name": "Engineering",
+  "description": "Product engineering team"
+}
+```
+
 The create and update endpoints expect a JSON body with all employee fields:
 
 ```json
@@ -53,13 +90,16 @@ The create and update endpoints expect a JSON body with all employee fields:
   "age": 28,
   "salary": 65000,
   "email": "asha.kumar@example.com",
-  "city": "Pune"
+  "city": "Pune",
+  "department_id": 1
 }
 ```
 
 For an ID that does not exist, the single employee, update, and delete
 endpoints return `404 Not Found`. Since `PUT` replaces the employee resource,
-all five fields are required; partial updates can be added later with `PATCH`.
+the five employee fields are required; `department_id` is optional, and
+omitting or setting it to `null` clears the department assignment. Partial
+updates can be added later with `PATCH`.
 Names and cities are trimmed and must contain 2–100 characters, age must be
 18–100, salary must be a finite non-negative number, and email must be valid
 and unique. Invalid request bodies return `422 Unprocessable Entity` with a
@@ -139,6 +179,13 @@ client. The migration adds a nullable column so existing employees remain
 readable, and a unique index so new email addresses cannot be duplicated.
 Backfill real email addresses for existing employees before making the column
 non-nullable. A new database gets the column from the SQLAlchemy model.
+
+For an existing database, run `migrations/002_create_departments.sql` once
+before starting the updated application. It creates the departments table,
+adds a nullable `department_id` to employees, and creates the foreign key
+relationship. If a department is deleted, MySQL sets the employees'
+`department_id` values to `NULL`. SQLAlchemy's `create_all()` creates these
+tables for a new database, but does not update existing tables.
 
 ### 6. Run the application
 
