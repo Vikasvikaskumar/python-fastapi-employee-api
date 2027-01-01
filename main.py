@@ -17,8 +17,8 @@ from schemas import (
     DepartmentUpdate,
     EmployeeCreate,
     EmployeeEnvelope,
-    EmployeeListResponse,
     EmployeeMessageResponse,
+    EmployeePaginatedResponse,
     EmployeeUpdate,
     MessageResponse,
 )
@@ -175,17 +175,50 @@ def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
     }
 
 
-@app.get("/employees", response_model=EmployeeListResponse)
+@app.get("/employees", response_model=EmployeePaginatedResponse)
 def get_employees(
+    search: str | None = Query(default=None, min_length=1, max_length=254),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
+    department_id: int | None = Query(default=None, ge=1),
+    min_salary: float | None = Query(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+    ),
+    max_salary: float | None = Query(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+    ),
     name: str | None = Query(default=None, min_length=1, max_length=100),
     city: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
 ):
     employee_query = db.query(Employee).options(joinedload(Employee.department))
 
-    # Name is a case-insensitive partial search; city is an exact filter.
+    if (
+        min_salary is not None
+        and max_salary is not None
+        and min_salary > max_salary
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="min_salary cannot be greater than max_salary",
+        )
+
+    # General search matches employee names or email addresses.
+    search_filter = search.strip() if search is not None else None
+    if search_filter:
+        search_pattern = f"%{search_filter}%"
+        employee_query = employee_query.filter(
+            or_(
+                Employee.name.ilike(search_pattern),
+                Employee.email.ilike(search_pattern),
+            )
+        )
+
+    # Dedicated name and city filters can narrow the general search results.
     name_filter = name.strip() if name is not None else None
     city_filter = city.strip() if city is not None else None
     if name_filter:
@@ -194,14 +227,26 @@ def get_employees(
         )
     if city_filter:
         employee_query = employee_query.filter(Employee.city.ilike(city_filter))
+    if department_id is not None:
+        employee_query = employee_query.filter(
+            Employee.department_id == department_id
+        )
+    if min_salary is not None:
+        employee_query = employee_query.filter(Employee.salary >= min_salary)
+    if max_salary is not None:
+        employee_query = employee_query.filter(Employee.salary <= max_salary)
 
     total = employee_query.count()
     employees = (
         employee_query.order_by(Employee.id).offset(skip).limit(limit).all()
     )
+    current_page = skip // limit + 1
+    total_pages = (total + limit - 1) // limit
     return {
         "employees": employees,
         "total": total,
+        "current_page": current_page,
+        "total_pages": total_pages,
         "skip": skip,
         "limit": limit,
     }
@@ -364,7 +409,7 @@ def get_department(department_id: int, db: Session = Depends(get_db)):
 
 @app.get(
     "/departments/{department_id}/employees",
-    response_model=EmployeeListResponse,
+    response_model=EmployeePaginatedResponse,
 )
 def get_department_employees(
     department_id: int,
@@ -382,9 +427,13 @@ def get_department_employees(
     employees = (
         employee_query.order_by(Employee.id).offset(skip).limit(limit).all()
     )
+    current_page = skip // limit + 1
+    total_pages = (total + limit - 1) // limit
     return {
         "employees": employees,
         "total": total,
+        "current_page": current_page,
+        "total_pages": total_pages,
         "skip": skip,
         "limit": limit,
     }

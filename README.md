@@ -107,12 +107,14 @@ and unique. Invalid request bodies return `422 Unprocessable Entity` with a
 returns `409 Conflict`.
 
 The employee list accepts `skip` and `limit` for pagination (`skip` defaults
-to `0`; `limit` defaults to `10` and cannot exceed `100`). Use `name` for a
-case-insensitive partial match and `city` for an exact match. Filters can be
-combined, for example `/employees?name=asha&city=Pune&skip=0&limit=10`. The
-response includes the matching `employees`, filtered `total`, `skip`, and
-`limit` values. Department and employment-status filters can be added after
-those fields exist in the employee model.
+to `0`; `limit` defaults to `10` and cannot exceed `100`). The `search`
+parameter matches employee name or email; `name` is a name-only partial match
+and `city` is an exact match. You can also filter by `department_id`,
+`min_salary`, and `max_salary`. Filters can be combined, for example
+`/employees?search=asha&department_id=1&min_salary=50000&max_salary=100000&skip=0&limit=10`.
+The response includes `employees`, the filtered `total`, `current_page`,
+`total_pages`, `skip`, and `limit`. Salary bounds must be non-negative, and
+`min_salary` cannot exceed `max_salary`.
 
 ## Installation and Setup
 
