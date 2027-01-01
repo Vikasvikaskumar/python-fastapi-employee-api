@@ -65,8 +65,13 @@ Activate on Windows PowerShell:
 ### 3. Install dependencies
 
 ```bash
-python -m pip install fastapi uvicorn sqlalchemy pymysql python-dotenv
+python -m pip install -r requirements.txt
 ```
+
+`requirements.txt` records the third-party Python packages this project uses.
+After adding a new package to the project, install it in the active virtual
+environment and add it to this file so another developer can set up the same
+project dependencies.
 
 ### 4. Configure environment variables
 
