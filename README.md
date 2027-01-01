@@ -67,12 +67,14 @@ and unique. Invalid request bodies return `422 Unprocessable Entity` with a
 returns `409 Conflict`.
 
 The employee list accepts `skip` and `limit` for pagination (`skip` defaults
-to `0`; `limit` defaults to `10` and cannot exceed `100`). Use `name` for a
-case-insensitive partial match and `city` for an exact match. Filters can be
-combined, for example `/employees?name=asha&city=Pune&skip=0&limit=10`. The
-response includes the matching `employees`, filtered `total`, `skip`, and
-`limit` values. Department and employment-status filters can be added after
-those fields exist in the employee model.
+to `0`; `limit` defaults to `10` and cannot exceed `100`). The `search`
+parameter performs a case-insensitive partial match against name, email, and
+city. Use `name` for a name-only partial match and `city` for an exact city
+filter. Filters can be combined, for example
+`/employees?search=user%40&city=Pune&skip=0&limit=10`. The response includes
+the matching `employees`, filtered `total`, `skip`, and `limit` values.
+Department and employment-status filters can be added after those fields
+exist in the employee model.
 
 ## Installation and Setup
 
@@ -147,8 +149,9 @@ returned ID, retrieve that employee, update it with a complete JSON body,
 retrieve it again, and delete it. Try retrieving or deleting that ID after
 deletion to confirm the API returns `404 Not Found`. Try an invalid email,
 an age below 18, a negative salary, and a duplicate email to inspect the
-validation and conflict responses. Try `/employees?name=asha&city=Pune&skip=0&limit=10`
-to check search, filtering, and pagination.
+validation and conflict responses. Try
+`/employees?search=user%40&skip=0&limit=10` to check broad search, then add
+`city=Pune` to combine it with a city filter.
 
 ## Developer
 

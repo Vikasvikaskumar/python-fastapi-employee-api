@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -121,13 +122,26 @@ def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
 def get_employees(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
+    search: str | None = Query(default=None, min_length=1, max_length=254),
     name: str | None = Query(default=None, min_length=1, max_length=100),
     city: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
 ):
     employee_query = db.query(Employee)
 
-    # Name is a case-insensitive partial search; city is an exact filter.
+    # General search checks name, email, and city with a case-insensitive match.
+    search_filter = search.strip() if search is not None else None
+    if search_filter:
+        search_pattern = f"%{search_filter}%"
+        employee_query = employee_query.filter(
+            or_(
+                Employee.name.ilike(search_pattern),
+                Employee.email.ilike(search_pattern),
+                Employee.city.ilike(search_pattern),
+            )
+        )
+
+    # The dedicated name and city filters can further narrow general search.
     name_filter = name.strip() if name is not None else None
     city_filter = city.strip() if city is not None else None
     if name_filter:
