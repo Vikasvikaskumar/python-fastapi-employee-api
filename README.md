@@ -72,7 +72,11 @@ parameter performs a case-insensitive partial match against name, email, and
 city. Use `name` for a name-only partial match and `city` for an exact city
 filter. Filters can be combined, for example
 `/employees?search=user%40&city=Pune&skip=0&limit=10`. The response includes
-the matching `employees`, filtered `total`, `skip`, and `limit` values.
+the matching `employees`, filtered `total`, `current_page`, `total_pages`,
+`skip`, and `limit` values. `limit` is the number of records per page. For
+example, if there are 23 matching employees and `limit=10`, the response has
+`total_pages=3`; with `skip=10`, it has `current_page=2`. With no matches,
+`total_pages` is `0`.
 Sort with `sort_by=id|name|age|salary` and `sort_order=asc|desc`; defaults
 are `id` and `asc`. For example,
 `/employees?search=user%40&sort_by=salary&sort_order=desc&skip=0&limit=10`.

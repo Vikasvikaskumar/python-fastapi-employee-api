@@ -49,6 +49,8 @@ class EmployeeEnvelope(BaseModel):
 class EmployeeListResponse(BaseModel):
     employees: list[EmployeeResponse]
     total: int
+    current_page: int
+    total_pages: int
     skip: int
     limit: int
 
