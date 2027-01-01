@@ -32,6 +32,7 @@ This project demonstrates backend development using FastAPI and MySQL. It provid
 - Name
 - Age
 - Salary
+- Email
 - City
 
 ## API Endpoints
@@ -51,13 +52,19 @@ The create and update endpoints expect a JSON body with all employee fields:
   "name": "Asha Kumar",
   "age": 28,
   "salary": 65000,
+  "email": "asha.kumar@example.com",
   "city": "Pune"
 }
 ```
 
 For an ID that does not exist, the single employee, update, and delete
 endpoints return `404 Not Found`. Since `PUT` replaces the employee resource,
-all four fields are required; partial updates can be added later with `PATCH`.
+all five fields are required; partial updates can be added later with `PATCH`.
+Names and cities are trimmed and must contain 2–100 characters, age must be
+18–100, salary must be a finite non-negative number, and email must be valid
+and unique. Invalid request bodies return `422 Unprocessable Entity` with a
+`message` and an `errors` array identifying each field. A duplicate email
+returns `409 Conflict`.
 
 ## Installation and Setup
 
@@ -105,7 +112,16 @@ DB_NAME=python_backend
 
 Replace the example password with your own local MySQL password. Never commit `.env` to GitHub.
 
-### 5. Run the application
+### 5. Update an existing database
+
+For a database created before the email field was added, run
+`migrations/001_add_employee_email.sql` once in MySQL Workbench or the MySQL
+client. The migration adds a nullable column so existing employees remain
+readable, and a unique index so new email addresses cannot be duplicated.
+Backfill real email addresses for existing employees before making the column
+non-nullable. A new database gets the column from the SQLAlchemy model.
+
+### 6. Run the application
 
 ```bash
 python -m uvicorn main:app --reload
@@ -121,7 +137,9 @@ After starting the application, open:
 Use Swagger UI to exercise CRUD in this order: create an employee, copy the
 returned ID, retrieve that employee, update it with a complete JSON body,
 retrieve it again, and delete it. Try retrieving or deleting that ID after
-deletion to confirm the API returns `404 Not Found`.
+deletion to confirm the API returns `404 Not Found`. Try an invalid email,
+an age below 18, a negative salary, and a duplicate email to inspect the
+validation and conflict responses.
 
 ## Developer
 
