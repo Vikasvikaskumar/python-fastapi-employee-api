@@ -1,26 +1,25 @@
-from fastapi import Depends, FastAPI, HTTPException, status
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import Base, SessionLocal, engine
 from models import Employee
+from schemas import (
+    EmployeeCreate,
+    EmployeeEnvelope,
+    EmployeeListResponse,
+    EmployeeMessageResponse,
+    EmployeeUpdate,
+    MessageResponse,
+)
 
 
 app = FastAPI()
 
 # Import models before creating tables so SQLAlchemy knows their definitions.
 Base.metadata.create_all(bind=engine)
-
-
-class EmployeeCreate(BaseModel):
-    name: str
-    age: int
-    salary: float
-    city: str
-
-
-class EmployeeUpdate(EmployeeCreate):
-    """PUT requires the same complete set of fields as employee creation."""
 
 
 def get_db():
@@ -31,15 +30,49 @@ def get_db():
         db.close()
 
 
-def employee_to_dict(employee: Employee) -> dict:
-    """Convert an Employee ORM object to the API's employee JSON shape."""
-    return {
-        "id": employee.id,
-        "name": employee.name,
-        "age": employee.age,
-        "salary": employee.salary,
-        "city": employee.city,
-    }
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    _request: Request,
+    exc: RequestValidationError,
+):
+    """Return a stable, readable 422 response without echoing input values."""
+    errors = [
+        {
+            "field": ".".join(str(part) for part in error["loc"]),
+            "message": error["msg"],
+            "type": error["type"],
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"message": "Request validation failed", "errors": errors},
+    )
+
+
+def ensure_email_available(db: Session, email: str, employee_id: int | None = None):
+    """Reject duplicate email addresses with an HTTP 409 response."""
+    existing_employee = db.query(Employee).filter(Employee.email == email).first()
+    if existing_employee is not None and existing_employee.id != employee_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An employee with this email already exists",
+        )
+
+
+def commit_employee_changes(db: Session) -> None:
+    """Commit employee writes and translate a unique-email race to HTTP 409."""
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An employee with this email already exists",
+        ) from exc
+    except Exception:
+        db.rollback()
+        raise
 
 
 @app.get("/")
@@ -60,35 +93,37 @@ def skills():
     return {"skills": ["PHP", "Python", "MySQL", "CodeIgniter 4"]}
 
 
-@app.post("/employees", status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/employees",
+    status_code=status.HTTP_201_CREATED,
+    response_model=EmployeeMessageResponse,
+)
 def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
+    ensure_email_available(db, str(employee.email))
     new_employee = Employee(
         name=employee.name,
         age=employee.age,
         salary=employee.salary,
+        email=str(employee.email),
         city=employee.city,
     )
     db.add(new_employee)
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    commit_employee_changes(db)
     db.refresh(new_employee)
 
     return {
         "message": "Employee created successfully",
-        "employee": employee_to_dict(new_employee),
+        "employee": new_employee,
     }
 
 
-@app.get("/employees")
+@app.get("/employees", response_model=EmployeeListResponse)
 def get_employees(db: Session = Depends(get_db)):
     employees = db.query(Employee).all()
-    return {"employees": [employee_to_dict(employee) for employee in employees]}
+    return {"employees": employees}
 
 
-@app.get("/employees/{employee_id}")
+@app.get("/employees/{employee_id}", response_model=EmployeeEnvelope)
 def get_employee(employee_id: int, db: Session = Depends(get_db)):
     employee = db.get(Employee, employee_id)
     if employee is None:
@@ -97,10 +132,10 @@ def get_employee(employee_id: int, db: Session = Depends(get_db)):
             detail=f"Employee with id {employee_id} was not found",
         )
 
-    return {"employee": employee_to_dict(employee)}
+    return {"employee": employee}
 
 
-@app.put("/employees/{employee_id}")
+@app.put("/employees/{employee_id}", response_model=EmployeeMessageResponse)
 def update_employee(
     employee_id: int,
     employee_data: EmployeeUpdate,
@@ -113,26 +148,25 @@ def update_employee(
             detail=f"Employee with id {employee_id} was not found",
         )
 
+    ensure_email_available(db, str(employee_data.email), employee_id=employee_id)
+
     # PUT replaces the full employee resource, so all fields are required.
     employee.name = employee_data.name
     employee.age = employee_data.age
     employee.salary = employee_data.salary
+    employee.email = str(employee_data.email)
     employee.city = employee_data.city
 
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    commit_employee_changes(db)
     db.refresh(employee)
 
     return {
         "message": "Employee updated successfully",
-        "employee": employee_to_dict(employee),
+        "employee": employee,
     }
 
 
-@app.delete("/employees/{employee_id}")
+@app.delete("/employees/{employee_id}", response_model=MessageResponse)
 def delete_employee(employee_id: int, db: Session = Depends(get_db)):
     employee = db.get(Employee, employee_id)
     if employee is None:
