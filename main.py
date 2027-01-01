@@ -174,9 +174,13 @@ def get_employees(
     employees = (
         employee_query.order_by(*order_by).offset(skip).limit(limit).all()
     )
+    current_page = skip // limit + 1
+    total_pages = (total + limit - 1) // limit
     return {
         "employees": employees,
         "total": total,
+        "current_page": current_page,
+        "total_pages": total_pages,
         "skip": skip,
         "limit": limit,
     }
