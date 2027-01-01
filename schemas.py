@@ -61,7 +61,7 @@ class EmployeeEnvelope(BaseModel):
     employee: EmployeeResponse
 
 
-class EmployeeListResponse(BaseModel):
+class EmployeePaginatedResponse(BaseModel):
     employees: list[EmployeeResponse]
     total: int
     current_page: int

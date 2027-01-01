@@ -108,22 +108,22 @@ returns `409 Conflict`.
 
 The employee list accepts `skip` and `limit` for pagination (`skip` defaults
 to `0`; `limit` defaults to `10` and cannot exceed `100`). The `search`
-parameter performs a case-insensitive partial match against name, email, and
-city. Use `name` for a name-only partial match and `city` for an exact city
-filter. Filters can be combined, for example
-`/employees?search=user%40&city=Pune&skip=0&limit=10`. The response includes
-the matching `employees`, filtered `total`, `current_page`, `total_pages`,
-`skip`, and `limit` values. `limit` is the number of records per page. For
-example, if there are 23 matching employees and `limit=10`, the response has
-`total_pages=3`; with `skip=10`, it has `current_page=2`. With no matches,
-`total_pages` is `0`.
+parameter performs a case-insensitive partial match against employee name,
+email, or city. Use `name` for a name-only partial match and `city` for an
+exact city filter. You can also filter by `department_id`, `min_salary`, and
+`max_salary`. Filters can be combined, for example:
+`/employees?search=user%40&department_id=1&min_salary=50000&max_salary=100000&skip=0&limit=10`.
+Salary bounds must be non-negative, and `min_salary` cannot exceed
+`max_salary`.
+
 Sort with `sort_by=id|name|age|salary` and `sort_order=asc|desc`; defaults
-are `id` and `asc`. For example,
-`/employees?search=user%40&sort_by=salary&sort_order=desc&skip=0&limit=10`.
+are `id` and `asc`. For example:
+`/employees?search=user%40&department_id=1&sort_by=salary&sort_order=desc&skip=0&limit=10`.
 Sorting is applied after filters and before pagination. Unsupported sort
-fields or directions return `422 Unprocessable Entity`.
-Department and employment-status filters can be added after those fields
-exist in the employee model.
+fields or directions return `422 Unprocessable Entity`. The response includes
+the matching `employees`, filtered `total`, `current_page`, `total_pages`,
+`skip`, and `limit`. If there are 23 matching employees and `limit=10`, then
+`total_pages` is 3; `skip=10` corresponds to `current_page=2`.
 
 ## Installation and Setup
 
