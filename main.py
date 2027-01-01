@@ -193,6 +193,8 @@ def get_employees(
     ),
     name: str | None = Query(default=None, min_length=1, max_length=100),
     city: str | None = Query(default=None, min_length=1, max_length=100),
+    sort_by: Literal["id", "name", "age", "salary"] = Query(default="id"),
+    sort_order: Literal["asc", "desc"] = Query(default="asc"),
     db: Session = Depends(get_db),
 ):
     employee_query = db.query(Employee).options(joinedload(Employee.department))
@@ -207,7 +209,7 @@ def get_employees(
             detail="min_salary cannot be greater than max_salary",
         )
 
-    # General search matches employee names or email addresses.
+    # General search checks name, email, and city with a case-insensitive match.
     search_filter = search.strip() if search is not None else None
     if search_filter:
         search_pattern = f"%{search_filter}%"
@@ -215,6 +217,7 @@ def get_employees(
             or_(
                 Employee.name.ilike(search_pattern),
                 Employee.email.ilike(search_pattern),
+                Employee.city.ilike(search_pattern),
             )
         )
 
@@ -237,8 +240,23 @@ def get_employees(
         employee_query = employee_query.filter(Employee.salary <= max_salary)
 
     total = employee_query.count()
+    sort_columns = {
+        "id": Employee.id,
+        "name": Employee.name,
+        "age": Employee.age,
+        "salary": Employee.salary,
+    }
+    sort_column = sort_columns[sort_by]
+    sort_expression = (
+        sort_column.desc() if sort_order == "desc" else sort_column.asc()
+    )
+    order_by = [sort_expression]
+    if sort_by != "id":
+        # Keep page boundaries stable when multiple rows share a sort value.
+        order_by.append(Employee.id.asc())
+
     employees = (
-        employee_query.order_by(Employee.id).offset(skip).limit(limit).all()
+        employee_query.order_by(*order_by).offset(skip).limit(limit).all()
     )
     current_page = skip // limit + 1
     total_pages = (total + limit - 1) // limit

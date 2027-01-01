@@ -108,13 +108,22 @@ returns `409 Conflict`.
 
 The employee list accepts `skip` and `limit` for pagination (`skip` defaults
 to `0`; `limit` defaults to `10` and cannot exceed `100`). The `search`
-parameter matches employee name or email; `name` is a name-only partial match
-and `city` is an exact match. You can also filter by `department_id`,
-`min_salary`, and `max_salary`. Filters can be combined, for example
-`/employees?search=asha&department_id=1&min_salary=50000&max_salary=100000&skip=0&limit=10`.
-The response includes `employees`, the filtered `total`, `current_page`,
-`total_pages`, `skip`, and `limit`. Salary bounds must be non-negative, and
-`min_salary` cannot exceed `max_salary`.
+parameter performs a case-insensitive partial match against employee name,
+email, or city. Use `name` for a name-only partial match and `city` for an
+exact city filter. You can also filter by `department_id`, `min_salary`, and
+`max_salary`. Filters can be combined, for example:
+`/employees?search=user%40&department_id=1&min_salary=50000&max_salary=100000&skip=0&limit=10`.
+Salary bounds must be non-negative, and `min_salary` cannot exceed
+`max_salary`.
+
+Sort with `sort_by=id|name|age|salary` and `sort_order=asc|desc`; defaults
+are `id` and `asc`. For example:
+`/employees?search=user%40&department_id=1&sort_by=salary&sort_order=desc&skip=0&limit=10`.
+Sorting is applied after filters and before pagination. Unsupported sort
+fields or directions return `422 Unprocessable Entity`. The response includes
+the matching `employees`, filtered `total`, `current_page`, `total_pages`,
+`skip`, and `limit`. If there are 23 matching employees and `limit=10`, then
+`total_pages` is 3; `skip=10` corresponds to `current_page=2`.
 
 ## Installation and Setup
 
@@ -196,8 +205,9 @@ returned ID, retrieve that employee, update it with a complete JSON body,
 retrieve it again, and delete it. Try retrieving or deleting that ID after
 deletion to confirm the API returns `404 Not Found`. Try an invalid email,
 an age below 18, a negative salary, and a duplicate email to inspect the
-validation and conflict responses. Try `/employees?name=asha&city=Pune&skip=0&limit=10`
-to check search, filtering, and pagination.
+validation and conflict responses. Try
+`/employees?search=user%40&skip=0&limit=10` to check broad search, then add
+`city=Pune` to combine it with a city filter.
 
 ## Developer
 
